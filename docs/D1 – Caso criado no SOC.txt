@@ -1,0 +1,38 @@
+D1 – Caso criado no SOC
+
+TÍTULO
+UC01485 – Brute Force SSH a serv-web01 – PCAP NORMAL
+
+DESCRIÇÃO
+Análise do ficheiro PCAP NORMAL.pcap referente ao período 2026-02-16 09:45Z (UTC). Foram identificadas múltiplas ligações SSH repetitivas provenientes do IP 203.0.113.50 contra o servidor 10.0.10.25 (serv-web01), na porta TCP/22, com padrão sequencial e intervalo inferior a 1 segundo entre tentativas.
+
+OBSERVÁVEIS REGISTADOS
+IP atacante: 203.0.113.50
+IP alvo: 10.0.10.25
+Hostname alvo: serv-web01
+Serviço: TCP/22 (SSH)
+Protocolo: SSHv2
+String de treino: johndoe
+
+LINHA TEMPORAL (UTC)
+
+| 09:45:00Z | Zeek (conn) | 203.0.113.50 → 10.0.10.25:22 | Início das ligações SSH
+| 09:45:01Z | PCAP        | Handshake TCP completo | SYN, SYN-ACK, ACK
+| 09:45:01Z | Zeek (ssh)  | Negociação SSHv2 | Sessão iniciada
+| 09:45:02Z | Zeek (conn) | Nova ligação SSH | Porta de origem incrementada
+| 09:45:03Z | PCAP        | Encerramento com RST | Sessão terminada abruptamente
+| 09:45:04Z | Zeek        | Padrão repetitivo | Tentativas < 1 segundo
+| 09:45:05Z | PCAP        | Nova sessão SSH | Comportamento automatizado
+
+FACTOS CONFIRMADOS
+- 39 ligações SSH consecutivas
+- Intervalo inferior a 1 segundo entre tentativas
+- Portas de origem incrementais (40000+)
+- Encerramento frequente com flag RST
+- Negociação SSHv2 visível no tráfego
+
+HIPÓTESE
+Comportamento consistente com tentativa automatizada de força bruta SSH contra o servidor serv-web01.
+
+CONCLUSÃO PROVISÓRIA
+O padrão de tráfego observado é típico de brute force automatizado. Para confirmar eventual sucesso de autenticação seria necessária a correlação com logs do sistema alvo (ex.: auth.log).

@@ -1,0 +1,16 @@
+Resumo Final – UC01485
+
+Durante a análise do PCAP NORMAL foi identificado tráfego repetitivo SSH proveniente do IP 203.0.113.50 para o servidor 10.0.10.25 (serv-web01), na porta TCP/22.
+
+Foram observadas 39 tentativas consecutivas com intervalo inferior a 1 segundo. Cada sessão apresentou handshake TCP completo, negociação SSHv2 e encerramento com RST.
+
+O padrão de portas de origem incrementais e a elevada frequência indicam comportamento automatizado compatível com tentativa de força bruta.
+
+Não foi possível confirmar sucesso de autenticação apenas com o PCAP. Em ambiente real, seria necessário correlacionar com logs do sistema alvo.
+
+Próximos passos recomendados:
+- Verificar logs de autenticação do servidor
+- Avaliar exposição pública do serviço SSH
+- Implementar limitação de tentativas (rate limiting)
+- Utilizar autenticação por chave pública
+- Implementar MFA

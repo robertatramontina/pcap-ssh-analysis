@@ -1,0 +1,286 @@
+# UC01485 – Laboratório Security Onion  
+## Security Onion (so-import-pcap) – Instalação e Preparação do Ambiente
+
+**Formanda:** Roberta Tramontina  
+**Curso:** CET Cibersegurança  
+**Unidade:** UC01485 – Instalar e configurar ferramentas de análise e recolha de logs e evidências  
+**Data:** 04/03/2026
+
+---
+
+# 1. Objetivo
+
+Instalar e configurar o Security Onion 2.4 em modo **Import Node**, preparando o ambiente para:
+
+- Importação de ficheiros PCAP;
+- Investigação de alertas (Suricata) e logs (Zeek);
+- Criação de caso no SOC;
+- Exportação de evidências.
+
+---
+
+# 2. Ambiente de Virtualização
+
+## 2.1 Hipervisor
+
+- VMware Workstation 17.x
+- Virtualização (VT-x/AMD-V) ativa no BIOS
+- Host com 10 núcleos físicos / 12 processadores lógicos
+
+## 2.2 Configuração de Rede
+
+Foi utilizada a rede NAT existente no VMware:
+
+- VMnet8 (NAT)
+- Sub-rede: 192.168.111.0/24
+- Gateway: 192.168.111.2
+- DHCP: ativo (não utilizado – IPs configurados manualmente)
+
+Nota:
+A sub-rede 192.168.100.0/24 indicada no guia não foi utilizada devido a conflito com a rede doméstica da formanda. Foi adotada a sub-rede 192.168.111.0/24 para evitar sobreposição de endereçamento.
+
+---
+
+# 3. Máquina Virtual – Security Onion (SO-Import)
+
+## 3.1 Especificações da VM
+
+- Nome: SO-Import
+- Sistema base: Oracle Linux 9 (via ISO Security Onion 2.4)
+- CPU: 2 vCPU
+- RAM: 6 GB
+- Disco: 200 GB (Thin Provisioned)
+- Armazenamento: disco virtual dividido em múltiplos ficheiros
+- Rede: Custom → VMnet8 (NAT)
+
+Nota:
+A VM foi inicialmente configurada com 3 GB de RAM, tendo sido posteriormente ajustada para 6 GB para garantir melhor desempenho durante a instalação.
+
+---
+
+# 4. Instalação do Sistema Base
+
+## 4.1 Boot do ISO
+
+A VM foi iniciada com o ISO oficial do Security Onion 2.4 montado.
+
+Foi selecionada a opção:
+
+Install Security Onion
+
+Durante o processo, surgiu o aviso de destruição total dos dados do disco virtual:
+
+"Installing the Security Onion ISO on this device will DESTROY ALL DATA..."
+
+Foi confirmada a instalação digitando:
+
+yes
+
+---
+
+## 4.2 Processo de Instalação
+
+O instalador (Anaconda – Oracle Linux 9.7) executou:
+
+- Configuração automática de partições
+- Criação de LVM
+- Criação de volumes root, swap, tmp e /nsm
+- Instalação de pacotes
+- Configuração do kernel
+- Instalação do boot loader
+
+Durante a fase final foi apresentada a mensagem:
+
+"BUG: soft lockup - CPU#0 stuck for XXs"
+
+Esta ocorrência é comum em ambientes virtualizados sob carga de CPU e não impediu a continuação da instalação, que prosseguiu normalmente até à instalação do boot loader.
+
+---
+
+# 5. Observações Técnicas
+
+- A instalação foi realizada com rede NAT ativa (VMnet8).
+- A VM possui acesso à Internet para permitir instalação em modo Standard.
+- O disco virtual encontra-se armazenado em diretório local dedicado:
+
+C:\VMware\
+
+A utilização de diretório local evita interferências de sincronização automática (ex.: OneDrive), garantindo melhor desempenho de I/O durante instalação e importação de PCAPs.
+
+---
+
+# 6. Continuação do Setup e Configuração Final
+
+Após reinício do sistema, foi iniciado o assistente de configuração do Security Onion (so-setup).
+
+## 6.1 Tipo de Instalação
+
+Foi selecionado:
+
+IMPORT
+
+Este modo permite importar ficheiros PCAP manualmente e analisar os respetivos logs no SOC.
+
+---
+
+## 6.2 Configuração de Rede
+
+Foi selecionado:
+
+Standard (com Internet)
+
+Configuração manual aplicada:
+
+IP: 192.168.111.10/24  
+Gateway: 192.168.111.2  
+DNS: 1.1.1.1  
+DNS alternativo: 8.8.8.8  
+Hostname: so-import  
+
+Interface de gestão selecionada: ens160.
+
+---
+
+## 6.3 Conclusão do Highstate
+
+Após o primeiro reinício, verificou-se que o sistema ainda não tinha concluído o highstate inicial.
+
+Foi executado manualmente:
+
+sudo salt-call state.highstate
+
+O processo demorou aproximadamente 1 hora, concluindo com sucesso a configuração dos serviços.
+
+Posteriormente foi validado o estado dos serviços com:
+
+sudo so-status
+
+Confirmando:
+
+- Elasticsearch: running  
+- Logstash: running  
+- Kibana: running  
+- Nginx: running  
+- SOC: running  
+
+---
+
+# 7. Problema de Acesso ao SOC e Processo de Troubleshooting
+
+Apesar de:
+
+- Comunicação ICMP funcional entre máquinas;
+- Porta 443 ativa no Security Onion;
+- Serviços ativos e funcionais localmente;
+
+O acesso via navegador a https://192.168.111.10 apresentava timeout.
+
+Foram realizadas as seguintes validações técnicas:
+
+- ping entre as VMs  
+- verificação de rotas (ip route)  
+- verificação de portas abertas (ss -tulnp | grep 443)  
+- teste local com curl -k https://localhost  
+- verificação de containers com sudo docker ps  
+
+Todas as validações indicavam que o serviço estava funcional localmente.
+
+Conclusão da análise:
+
+A firewall interna do Security Onion não estava a permitir explicitamente o acesso do host Analyst.
+
+---
+
+## 7.1 Ajuste da Firewall
+
+Foi executado:
+
+sudo so-firewall includehost analyst 192.168.111.20  
+sudo so-firewall apply  
+
+Após aplicação das regras, o acesso ao SOC foi imediatamente restabelecido via navegador.
+
+Este passo não estava detalhado no guia original, tendo sido identificado através de análise técnica do comportamento do sistema.
+
+---
+
+# 8. Configuração da VM Analyst
+
+Foi criada uma VM Debian com:
+
+- 2 vCPU  
+- 2 GB RAM  
+- IP estático: 192.168.111.20  
+- Gateway: 192.168.111.2  
+- DNS: 8.8.8.8  
+
+Foi instalado ambiente gráfico XFCE para acesso ao navegador.
+
+Após configuração da firewall no Security Onion, foi validado o acesso ao SOC via:
+
+https://192.168.111.10
+
+---
+
+# 9. Validação do Serviço SSH
+
+Para permitir transferência dos ficheiros PCAP a partir da máquina física (Windows Host), foi validado o serviço SSH:
+
+sudo systemctl status sshd
+
+Resultado:
+
+Active: running
+
+Foi utilizada transferência segura via SCP:
+
+scp "C:\caminho\para\ficheiro.pcap" admin@192.168.111.10:/home/admin/
+
+O ficheiro foi transferido para:
+
+/home/admin/
+
+---
+
+# 10. Ajuste de Recursos da VM
+
+Durante o processo foi identificado:
+
+- Estado temporário "Fault" no Grid  
+- Reinício de containers  
+- Elevado consumo de memória  
+
+A RAM da VM foi ajustada de 3 GB para 6 GB, estabilizando o ambiente.
+
+---
+
+# 11. Estado Atual do Ambiente
+
+O ambiente encontra-se:
+
+- Security Onion instalado e funcional  
+- SOC acessível via HTTPS  
+- Firewall configurada corretamente  
+- SSH ativo  
+- Comunicação entre VMs validada  
+- Infraestrutura pronta para importação de PCAP  
+
+---
+
+# 12. Importação
+
+Importação do PCAP NORMAL utilizando:
+
+```
+sudo so-import-pcap /home/admin/ficheiro PCAP NORMAL.pcap
+```
+
+Posteriormente será realizada:
+
+- Ajuste do intervalo temporal (UTC)  
+- Investigação em Alerts, Dashboards e Hunt  
+- Construção de linha temporal  
+- Criação de caso no SOC  
+- Exportação estruturada de evidências  
+
+---
