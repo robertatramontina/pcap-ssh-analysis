@@ -1,0 +1,33 @@
+EV-003_caso_resumo.txt
+
+TÍTULO DO CASO
+UC01485 – Brute Force SSH a serv-web01 – PCAP NORMAL
+
+DESCRIÇÃO
+Análise do ficheiro PCAP referente ao período 2026-02-16 09:45Z. Foram identificadas múltiplas ligações SSH repetitivas provenientes do IP 203.0.113.50 contra o servidor 10.0.10.25 (serv-web01).
+
+LINHA TEMPORAL (UTC)
+
+09:45:00Z | Zeek (conn) | 203.0.113.50 → 10.0.10.25:22 | Início das ligações SSH
+09:45:01Z | PCAP        | Handshake TCP completo | SYN, SYN-ACK, ACK
+09:45:01Z | Zeek (ssh)  | Negociação SSHv2 | Sessão iniciada
+09:45:02Z | Zeek (conn) | Nova ligação SSH | Porta de origem incrementada
+09:45:03Z | PCAP        | Encerramento com RST | Sessão terminada abruptamente
+09:45:04Z | Zeek        | Repetição de padrão | Intervalo inferior a 1 segundo
+09:45:05Z | PCAP        | Nova tentativa SSH | Comportamento automatizado
+
+FACTOS CONFIRMADOS
+- 39 tentativas consecutivas de ligação SSH
+- Intervalo inferior a 1 segundo entre tentativas
+- Portas de origem incrementais (40000+)
+- Encerramento com RST
+- Negociação SSHv2 visível no tráfego
+
+HIPÓTESE
+Comportamento consistente com tentativa automatizada de força bruta contra serviço SSH.
+
+EVIDÊNCIA EXPORTADA
+EV-001_ficheiro PCAP NORMAL.pcap
+
+CONCLUSÃO PROVISÓRIA
+O tráfego analisado demonstra padrão típico de brute force SSH. Para confirmação de eventual sucesso de autenticação seria necessário acesso aos logs do sistema alvo (ex.: auth.log).
